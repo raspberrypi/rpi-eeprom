@@ -36,6 +36,12 @@ do_release() {
       DATE="$(date -u -d@${TS} +%Y-%m-%d)"
       echo "recovery.bin ${TS} ${DATE}"
       cp -fv recovery.bin "${fw_out}"
+      # recovery.dat must always match recovery.bin
+      if [ -f recovery.dat ]; then
+         cp -fv recovery.dat "${fw_out}"
+      else
+         rm -fv "${fw_out}/recovery.dat"
+      fi
 
       TS="$(strings pieeprom.bin | grep BUILD_TIMESTAMP | sed 's/.*=//g')"
       DATE="$(date -u -d@${TS} +%Y-%m-%d)"
