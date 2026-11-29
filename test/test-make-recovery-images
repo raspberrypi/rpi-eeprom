@@ -209,6 +209,8 @@ check_firmware()
       [ ! -f "${out_dir}/recovery.dat" ] || die "Unexpected recovery.dat in ${chip} image"
    fi
 
+   check_equal "config.txt" "$(cat "${out_dir}/config.txt")" "uart_2ndstage=1"
+
    # EEPROM image: digest matches the signature file, image is the same size
    # as the source EEPROM and the embedded boot.conf is readable with the
    # expected boot priority for this variant.
