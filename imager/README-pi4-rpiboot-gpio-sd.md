@@ -21,6 +21,7 @@ where `N` is the selected GPIO number. The zip contains a raw DOS/MBR SD card
 image with one FAT32 LBA partition. The FAT32 partition contains:
 
 * `recovery.bin`
+* `recovery.dat` (if the firmware release has one)
 * `config.txt`
 
 ## Usage
