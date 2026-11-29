@@ -1,5 +1,23 @@
 # Raspberry Pi5 bootloader EEPROM release notes
 
+## 2026-11-29: Boot slot A if the A/B EEPROM journal is corrupt (latest)
+
+* 2712: Always use config.txt for tryboot in a signed boot.img
+* 2712: Stop the bootloader displays when firmware KMS starts
+  The bootloader starts every HDMI output, using 640x480 if nothing is
+  connected. Under firmware KMS that HVS channel keeps running and its
+  end-of-frame interrupt is passed to the OS, so the OS gets two vsync
+* 2711: rng: Fix a stall waiting for an RNG word
+* 2712:  Boot slot A if the A/B EEPROM journal is corrupt
+  A corrupt or ambiguous A/B journal in the SPI EEPROM could stop the
+  bootloader from starting. It now boots slot A and the journal is
+  recreated by the next update.
+* PIO hardening in RP1 firmware
+  Add some more range checking and a genuine bug fix in the RP1 PIO mbox
+  support.
+
+## 2026-11-23: Promote pieeprom-2026-11-16 to the default release (default)
+
 ## 2026-11-16: gencmd: Disable get_config 'set' if secure-boot is enabled (latest)
 
 * gencmd: Restrict set_logging message to plain text
