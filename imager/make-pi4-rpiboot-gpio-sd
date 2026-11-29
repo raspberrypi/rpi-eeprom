@@ -61,6 +61,9 @@ build_image()
       mkdir "${TMP_DIR}/files"
       cd "${TMP_DIR}/files"
       cp "${script_dir}/../firmware-${chip}/latest/recovery.bin" .
+      if [ -f "${script_dir}/../firmware-${chip}/latest/recovery.dat" ]; then
+         cp "${script_dir}/../firmware-${chip}/latest/recovery.dat" .
+      fi
    cat <<EOF > config.txt
 uart_2ndstage=1
 recovery_wait=1
