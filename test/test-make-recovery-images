@@ -10,7 +10,8 @@
 # * The FAT32 BPB: 512 byte sectors, 1 sector per cluster and FAT32 type.
 # * Every file in the FAT filesystem is byte-identical to the source zip
 #   (loopback comparison) and no files are missing or added.
-# * recovery.bin is identical to the firmware in the repository.
+# * recovery.bin and recovery.dat are identical to the firmware in the
+#   repository and come from the same build.
 # * pieeprom.bin / vl805.bin match their .sig digests and the EEPROM image
 #   can be parsed by rpi-eeprom-config with the expected BOOT_ORDER.
 #
@@ -50,7 +51,7 @@ cleanup() {
 
 trap cleanup EXIT
 
-for tool in sfdisk mkfs.fat mcopy mdir zip unzip python3 sha256sum od; do
+for tool in sfdisk mkfs.fat mcopy mdir zip unzip python3 sha256sum od tar; do
    command -v "${tool}" > /dev/null || die "${tool} not found"
 done
 
@@ -168,6 +169,31 @@ check_digest()
    check_equal "${name} sha256 digest" "${actual}" "${expected}"
 }
 
+# recovery.bin contains the SHA256 of each file in its recovery.dat and stops
+# the boot if a file is missing or different.
+check_recovery_pair()
+{
+   dir="$1"
+   name="${dir#"${base_dir}"/}"
+   hex="$(od -An -v -tx1 "${dir}/recovery.bin" | tr -d '\n')"
+
+   if [ ! -f "${dir}/recovery.dat" ]; then
+      # The file name, "recovery.dat"
+      case "${hex}" in
+         *" 72 65 63 6f 76 65 72 79 2e 64 61 74"*) die "${name}/recovery.bin requires recovery.dat" ;;
+      esac
+      return 0
+   fi
+
+   for f in $(tar -tf "${dir}/recovery.dat"); do
+      hash="$(tar -xOf "${dir}/recovery.dat" "${f}" | sha256sum | awk '{print $1}' | sed 's/../ &/g')"
+      case "${hex}" in
+         *"${hash}"*) ;;
+         *) die "${name}/recovery.dat: ${f} does not match recovery.bin" ;;
+      esac
+   done
+}
+
 check_firmware()
 {
    chip="$1"
@@ -177,6 +203,11 @@ check_firmware()
 
    # recovery.bin must be the unmodified firmware from the repository.
    cmp "${firmware_dir}/recovery.bin" "${out_dir}/recovery.bin" || die "recovery.bin does not match firmware-${chip}/default/recovery.bin"
+   if [ -f "${firmware_dir}/recovery.dat" ]; then
+      cmp "${firmware_dir}/recovery.dat" "${out_dir}/recovery.dat" || die "recovery.dat does not match firmware-${chip}/default/recovery.dat"
+   else
+      [ ! -f "${out_dir}/recovery.dat" ] || die "Unexpected recovery.dat in ${chip} image"
+   fi
 
    # EEPROM image: digest matches the signature file, image is the same size
    # as the source EEPROM and the embedded boot.conf is readable with the
@@ -245,6 +276,10 @@ check_images()
 }
 
 TMP_DIR="$(mktemp -d)"
+
+for dir in "${base_dir}"/firmware-271[12]/default "${base_dir}"/firmware-271[12]/latest; do
+   check_recovery_pair "${dir}"
+done
 
 # Build the release zips in the same way as make-imager-release.
 pieeprom_version=$(ls -lr "${base_dir}/firmware-2711/default/" | grep pieeprom | sed 's/.*pieeprom-//g' | sed 's/.bin//g' | head -n1)

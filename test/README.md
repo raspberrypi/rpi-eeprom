@@ -21,7 +21,8 @@ firmware, converts them to Raspberry Pi Imager disk images and verifies:
 * The disk image size and MBR partition table
 * The FAT32 BPB uses 512 byte sectors and 1 sector per cluster
 * Every file in the FAT filesystem is identical to the source zip
-* recovery.bin and vl805.bin match the firmware in the repository
+* recovery.bin, recovery.dat and vl805.bin match the firmware in the repository
+* recovery.dat comes from the same build as recovery.bin
 * pieeprom.bin matches its .sig digest and contains the expected boot.conf
 
 Dependencies: `util-linux dosfstools mtools zip unzip python3`
