@@ -455,6 +455,9 @@ applyRecoveryUpdate()
       # SDRAM firmware from recovery.dat which must match recovery.bin.
       # recovery.bin is copied last because it skips the update and renames
       # itself if it runs without its recovery.dat.
+      if [ ! -f "${RECOVERY_DAT}" ] && strings "${RECOVERY_BIN}" | grep -q "recovery\.dat"; then
+         die "${RECOVERY_BIN} requires recovery.dat but ${RECOVERY_DAT} was not found"
+      fi
       rm -f "${BOOTFS}/recovery.bin"
       if [ -f "${RECOVERY_DAT}" ]; then
          cp -f "${RECOVERY_DAT}" "${BOOTFS}/recovery.dat" || die "Failed to copy ${RECOVERY_DAT} to ${BOOTFS}"
