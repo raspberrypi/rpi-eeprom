@@ -1,5 +1,7 @@
 # Raspberry Pi5 bootloader EEPROM release notes
 
+## 2026-11-29: Promote pieeprom-2026-11-29 to the default release (default)
+
 ## 2026-11-29: Boot slot A if the A/B EEPROM journal is corrupt (latest)
 
 * 2712: Always use config.txt for tryboot in a signed boot.img
