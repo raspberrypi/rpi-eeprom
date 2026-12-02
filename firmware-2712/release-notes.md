@@ -1,5 +1,23 @@
 # Raspberry Pi5 bootloader EEPROM release notes
 
+## 2026-12-02: Promote pieeprom-2026-12-02 to the default release (default)
+
+## 2026-12-02: 2712: Fix an intermittent hang when booting from NVMe or USB (latest)
+
+* 2712: Fix an intermittent hang when booting from NVMe or USB
+  Since the 2026-11-29 release, a Raspberry Pi 5 booting from NVMe or USB
+  storage could hang while loading the kernel or initramfs, mostly after
+  a power cycle.
+  See: See: https://github.com/raspberrypi/rpi-eeprom/issues/931
+* sd_host: Allow an SD card 1 s to power up
+  Bound the ACMD41 busy wait by time rather than by 500 polls, which take
+  about 330 ms. The SD spec allows a card 1 s to finish powering up and
+  some cards take longer than 330 ms:
+  - A "0004G" 4 GB card takes 575 to 800 polls, so a Pi 5 never starts
+  it.
+  - A Phison SD256 256 GB card takes 650 to 700 polls, so a Pi 5 retries
+  once on every boot.
+
 ## 2026-11-29: Promote pieeprom-2026-11-29 to the default release (default)
 
 ## 2026-11-29: Boot slot A if the A/B EEPROM journal is corrupt (latest)
