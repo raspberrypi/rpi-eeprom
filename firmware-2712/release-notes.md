@@ -1,5 +1,7 @@
 # Raspberry Pi5 bootloader EEPROM release notes
 
+## 2026-12-02: Promote pieeprom-2026-12-02 to the default release (default)
+
 ## 2026-12-02: 2712: Fix an intermittent hang when booting from NVMe or USB (latest)
 
 * 2712: Fix an intermittent hang when booting from NVMe or USB
