@@ -451,6 +451,21 @@ applyRecoveryUpdate()
       echo "Using self-update"
    else
       echo "Copying recovery.bin to ${BOOTFS} for EEPROM update"
+      # Newer recovery.bin files load the EEPROM update program and the
+      # SDRAM firmware from recovery.dat which must match recovery.bin.
+      # recovery.bin is copied last because it skips the update and renames
+      # itself if it runs without its recovery.dat.
+      if [ ! -f "${RECOVERY_DAT}" ] && strings "${RECOVERY_BIN}" | grep -q "recovery\.dat"; then
+         die "${RECOVERY_BIN} requires recovery.dat but ${RECOVERY_DAT} was not found"
+      fi
+      rm -f "${BOOTFS}/recovery.bin"
+      if [ -f "${RECOVERY_DAT}" ]; then
+         cp -f "${RECOVERY_DAT}" "${BOOTFS}/recovery.dat" || die "Failed to copy ${RECOVERY_DAT} to ${BOOTFS}"
+         # Otherwise a power cut could leave recovery.bin on the disk first
+         sync
+      else
+         rm -f "${BOOTFS}/recovery.dat"
+      fi
       cp -f "${RECOVERY_BIN}" "${BOOTFS}/recovery.bin" || die "Failed to copy ${RECOVERY_BIN} to ${BOOTFS}"
    fi
 
@@ -505,7 +520,7 @@ applyUpdate() {
          fi
 
          CHECKSUMS=$(mktemp)
-         grep -E '\.bin$' "${package_checksums_file}" > "${CHECKSUMS}"
+         grep -E '(\.bin|/recovery\.dat)$' "${package_checksums_file}" > "${CHECKSUMS}"
          cd /
          if ! md5sum -c "${CHECKSUMS}" > /dev/null 2>&1; then
             md5sum -c "${CHECKSUMS}"
@@ -710,6 +725,7 @@ checkDependencies() {
       FIRMWARE_IMAGE_DIR="${FIRMWARE_ROOT}/${FIRMWARE_RELEASE_STATUS}"
    fi
    RECOVERY_BIN=${RECOVERY_BIN:-${FIRMWARE_IMAGE_DIR}/recovery.bin}
+   RECOVERY_DAT=${RECOVERY_DAT:-$(dirname "${RECOVERY_BIN}")/recovery.dat}
 
    BOARD_TYPE=$(((0x$BOARD_INFO >> 4) & 0xff))
    BOARD_REVISION=$((0x$BOARD_INFO & 0xf))
@@ -796,8 +812,9 @@ firmware on early Pi4B boards where the USB firmware is stored in
 a dedicated SPI EEPROM instead of embedding it in the bootloader
 EEPROM. Raspberry Pi 5 uses the RP1.
 
-The default update mechanism writes recovery.bin and the EEPROM update
-image(s) (pieeprom.upd and vl805.bin (if required)) to the boot partition.
+The default update mechanism writes recovery.bin (plus recovery.dat for newer
+releases) and the EEPROM update image(s) (pieeprom.upd and vl805.bin (if
+required)) to the boot partition.
 The SHA256 hash of the corresponding images are written to pieeprom.sig
 and/or vl805.sig. This guards against file system corruption which could
 cause the EEPROM to be flashed with an invalid image. This is not a
@@ -1183,7 +1200,7 @@ removePreviousUpdates()
          # Remove any stale recovery.bin files or EEPROM images
          # N.B. recovery.bin is normally ignored by the ROM if is not a valid
          # executable but it's best to not have the file at all.
-         rm -f "${BOOTFS}/recovery.bin"
+         rm -f "${BOOTFS}/recovery.bin" "${BOOTFS}/recovery.dat"
          rm -f "${BOOTFS}/pieeprom.bin" "${BOOTFS}/pieeprom.upd" "${BOOTFS}/pieeprom.sig"
          rm -f "${BOOTFS}/vl805.bin" "${BOOTFS}/vl805.sig"
          # Case insensitive for FAT bootfs

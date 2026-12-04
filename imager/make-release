@@ -32,6 +32,11 @@ gen_release() {
       cd "${tmp_dir}"
       cp "${script_dir}/README-${bcm_chip}.txt" README.txt
       cp "${firmware_dir}/recovery.bin" .
+      if [ -f "${firmware_dir}/recovery.dat" ]; then
+         cp "${firmware_dir}/recovery.dat" .
+      fi
+      # Always log the recovery progress to the UART
+      echo "uart_2ndstage=1" > config.txt
       if [ ${bcm_chip} = 2711 ]; then
          cp "${firmware_dir}/vl805-${vl805_version}.bin" vl805.bin
          sha256sum vl805.bin | awk '{print $1}' > vl805.sig
