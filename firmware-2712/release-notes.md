@@ -1,5 +1,46 @@
 # Raspberry Pi5 bootloader EEPROM release notes
 
+## 2026-12-15: Wake for suspend on CEC <Routing Change> (latest)
+
+* 2712: Wake from suspend on CEC <Routing Change>
+  Add WAKE_SOURCES bit 6 to wake from suspend when the TV sends
+  <Routing Change> to this board's physical address (WAKE_CEC_PA). Some
+  TVs, e.g. LG, send this rather than <Set Stream Path> when the user
+  selects the board's HDMI input.
+* i2c_gpio: Only set the pin function when it changes
+  Each SCL and SDA edge also called gpio_set_fsel, which disables
+  interrupts and reads the function select register even when the pin
+  is already an output. With the level write, that took about 0.9us
+  per edge and limited the bus to about 330kHz.
+* i2c_gpio: Use CM_OSCCOUNT to allow higher i2c clock frequencies
+  rtos_delay waits on the 1MHz STC, so each delay lasted between
+  n-1 and n us. Bus timing was limited to 1us steps, and requested
+  rates were up to 32% slow, or 3% fast at 100kHz with a clock high
+  time that could be under the 4us minimum.
+* libfdt: Find the end of node names with a single memchr
+  Bounds checking each byte made walking the device tree slow; this saves ~65 ms of Pi 5 DT and overlay processing.
+* arm_loader: 2712: Fix CPU hotplug and hibernation in BL31
+  Update the embedded BL31 so that a CPU switched off through PSCI can be
+  switched on again. Previously CPUs 1-3 failed to come back online after
+  CPU hotplug or hibernation.
+* mbedtls: Restore the HTTPS network install download speed
+  The mbedtls 3.6.7 update in the 2026-10-30 Pi 5 bootloader halved the
+  network install download speed.
+* Add fatal error logging to SPI flash
+  A fatal boot error is not stored, so its cause is lost once the board
+  restarts. Keep the error codes in the last sector of the read-only
+  area so that the OS can read them over the mailbox.
+* zlib: Calculate CRC-32 with the VPU vector unit
+  Run 32 CRC-32 calculations side by side on the vector unit, one per 1 KB
+  lane of each 32 KB block, using v32lookupml for the table lookups, and
+  combine the lane results with a multiply modulo the CRC polynomial as
+  zlib 1.2.12 does. This is 2.5 times faster than the table code on a
+  Pi 4: 156 ms instead of 399 ms for a 29 MB kernel. Shorter buffers and the
+  remainder of each buffer use the table code as before.
+* Use warm boot for REBOOT_ON_FATAL_ERROR
+  Prefer a warm-boot instead of toggling global-reset because some
+  board designs don't have software controllable global-reset.
+
 ## 2026-12-02: Promote pieeprom-2026-12-02 to the default release (default)
 
 ## 2026-12-02: 2712: Fix an intermittent hang when booting from NVMe or USB (latest)
