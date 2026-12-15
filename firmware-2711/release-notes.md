@@ -1,5 +1,20 @@
 # Raspberry Pi4 bootloader EEPROM release notes
 
+## 2026-12-15: mbedtls: Restore the HTTPS network install download speed (latest)
+
+* mbedtls: Restore the HTTPS network install download speed
+* Use warm boot for REBOOT_ON_FATAL_ERROR
+  Prefer a warm-boot instead of toggling global-reset because some
+  board designs don't have software controllable global-reset.
+* sd_host: Allow an SD card 1 s to power up
+  Bound the ACMD41 busy wait by time rather than by 500 polls, which take
+  about 330 ms. The SD spec allows a card 1 s to finish powering up and
+  some cards take longer than 330 ms:
+  - A "0004G" 4 GB card takes 575 to 800 polls, so a Pi 5 never starts
+  it.
+  - A Phison SD256 256 GB card takes 650 to 700 polls, so a Pi 5 retries
+  once on every boot.
+
 ## 2026-11-23: Promote pieeprom-2026-11-17 to the default release (default)
 
 ## 2026-11-17: nvme: Wait for CSTS.RDY to clear before enable (latest)
