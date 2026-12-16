@@ -33,8 +33,13 @@ If successful, the green LED on the Raspberry Pi will blink rapidly forever.
 An unsuccessful update of the EEPROM is indicated by a different blinking 
 pattern corresponding to the specific error.
 
-If an HDMI display is attached, then the screen shows the result of the
-update. Older releases display green for success or red if a failure occurs.
+If an HDMI display is attached, then a status screen shows the progress of
+the update (Reading, Flashing, Verifying) in a status bar. The bar turns
+green with PASS and a prompt to remove the SD card and power cycle, or red
+with FAIL and the name of the error. The screen also shows the SPI flash
+details, the OTP secure-boot state, the start of the new EEPROM config and
+the error log. Older releases display a plain green screen for success or
+red if a failure occurs.
 
 Once the EEPROM is updated, the SD card can be removed. In order to make
 the entire capacity of the SD card available again, you must then reformat
