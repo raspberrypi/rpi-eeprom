@@ -98,7 +98,10 @@ def pemtobin(infile):
     Converts an RSA public key into the format expected by the bootloader.
     """
     # Import the package here to make this a weak dependency.
-    from Cryptodome.PublicKey import RSA
+    try:
+        from Cryptodome.PublicKey import RSA
+    except ImportError:
+        from Crypto.PublicKey import RSA
 
     arr = bytearray()
     f = open(infile,'r')
