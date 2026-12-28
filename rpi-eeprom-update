@@ -161,6 +161,31 @@ readDtInt() {
    [ -z "${hex}" ] || printf "%d" "0x${hex}"
 }
 
+# Prints the nvmem device directory whose of_node resolves to the devicetree
+# node path given as the first argument, searching the directory of devices
+# given as the second. Returns non-zero when no device matches.
+#
+# The of_node links are walked and their resolved paths compared, rather than
+# using "find -samefile", which busybox find does not support. With busybox
+# find the lookup used to fail silently, and the caller then fell back to
+# vcgencmd, which is not installed on every system.
+findNvmemDevice()
+{
+   local target="$(readlink -f "$1")"
+   local of_node=""
+
+   [ -n "${target}" ] || return 1
+
+   for of_node in "$2"/*/of_node; do
+      if [ -e "${of_node}" ] && [ "$(readlink -f "${of_node}")" = "${target}" ]; then
+         dirname "${of_node}"
+         return 0
+      fi
+   done
+
+   return 1
+}
+
 getBootloaderConfig() {
    # Prefer extracting bootloader's config from DT.
    #
@@ -175,11 +200,7 @@ getBootloaderConfig() {
 
    if [ -f "${blconfig_alias}" ]; then
       local blconfig_ofnode_path="/sys/firmware/devicetree/base"$(strings "${blconfig_alias}")""
-      local blconfig_ofnode_link=$(find -L /sys/bus/nvmem -maxdepth 3 -samefile "${blconfig_ofnode_path}" 2>/dev/null)
-
-      if [ -e "${blconfig_ofnode_link}" ]; then
-         blconfig_nvmem_path=$(dirname "${blconfig_ofnode_link}")
-      fi
+      blconfig_nvmem_path=$(findNvmemDevice "${blconfig_ofnode_path}" /sys/bus/nvmem/devices) || blconfig_nvmem_path=""
    fi
 
    if [ -n "${blconfig_nvmem_path}" ]; then
