@@ -1,0 +1,96 @@
+#!/bin/sh
+
+# Checks the bootloader config nvmem lookup in rpi-eeprom-update.
+#
+# The lookup walks /sys/bus/nvmem/devices/*/of_node and compares resolved
+# paths, because busybox find does not support -samefile. This test extracts
+# findNvmemDevice from the script and runs it against a fake device tree, with
+# a busybox-like find first in PATH to show that the option it replaced is not
+# required.
+
+set -e
+
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+update_script="${script_dir}/../rpi-eeprom-update"
+
+TMP_DIR=""
+cleanup()
+{
+   [ -n "${TMP_DIR}" ] && rm -rf "${TMP_DIR}"
+   TMP_DIR=""
+}
+trap cleanup EXIT
+
+die()
+{
+   echo "ERROR: $*" >&2
+   exit 1
+}
+
+[ -f "${update_script}" ] || die "${update_script} not found"
+
+# Pull the function under test out of the script so that the test does not have
+# to run the updater itself.
+func="$(sed -n '/^findNvmemDevice()/,/^}/p' "${update_script}")"
+[ -n "${func}" ] || die "findNvmemDevice not found in ${update_script}"
+eval "${func}"
+
+TMP_DIR="$(mktemp -d)"
+devices="${TMP_DIR}/devices"
+dt="${TMP_DIR}/dt"
+mkdir -p "${devices}/nvmem0" "${devices}/nvmem1" "${dt}"
+
+printf 'bootloader-config\n' > "${dt}/blconfig"
+printf 'other\n' > "${dt}/other"
+ln -s "${dt}/blconfig" "${devices}/nvmem0/of_node"
+ln -s "${dt}/other" "${devices}/nvmem1/of_node"
+
+echo "check a matching of_node link is found"
+got="$(findNvmemDevice "${dt}/blconfig" "${devices}")" || die "matching of_node was not found"
+[ "${got}" = "${devices}/nvmem0" ] || die "expected ${devices}/nvmem0, got ${got}"
+
+echo "check a second matching device is still found"
+got="$(findNvmemDevice "${dt}/other" "${devices}")" || die "second of_node was not found"
+[ "${got}" = "${devices}/nvmem1" ] || die "expected ${devices}/nvmem1, got ${got}"
+
+echo "check a node with no matching device reports failure"
+if findNvmemDevice "${dt}/missing" "${devices}" > /dev/null 2>&1; then
+   die "a missing node should not match a device"
+fi
+
+echo "check a device directory with no entries reports failure"
+mkdir -p "${TMP_DIR}/empty"
+if findNvmemDevice "${dt}/blconfig" "${TMP_DIR}/empty" > /dev/null 2>&1; then
+   die "an empty device directory should not match"
+fi
+
+echo "check the lookup does not need 'find -samefile'"
+stub_bin="${TMP_DIR}/bin"
+mkdir -p "${stub_bin}"
+
+# Control: the option the old lookup relied on does find the node with a
+# find that supports it, so the fake tree is not the reason the stub fails.
+if ! find -L "${devices}" -maxdepth 3 -samefile "${dt}/blconfig" 2>/dev/null | grep -q "nvmem0/of_node"; then
+   die "find -samefile should find the node when the option is supported"
+fi
+cat > "${stub_bin}/find" <<'EOF'
+#!/bin/sh
+# busybox find has no -samefile option
+case "$*" in
+   *-samefile*) echo "find: unrecognized: -samefile" >&2; exit 1 ;;
+esac
+exit 1
+EOF
+chmod +x "${stub_bin}/find"
+
+PATH="${stub_bin}:${PATH}"
+export PATH
+
+if find -L "${devices}" -maxdepth 3 -samefile "${dt}/blconfig" > /dev/null 2>&1; then
+   die "the find stub should reject -samefile"
+fi
+
+got="$(findNvmemDevice "${dt}/blconfig" "${devices}")" || die "lookup failed with a busybox-like find in PATH"
+[ "${got}" = "${devices}/nvmem0" ] || die "expected ${devices}/nvmem0 with a busybox-like find, got ${got}"
+
+echo "PASS"
