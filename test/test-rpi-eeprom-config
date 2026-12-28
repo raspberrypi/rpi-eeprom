@@ -256,3 +256,47 @@ cleanup
 
 check_bootcode_too_large "../firmware-2712/old/latest/pieeprom-2025-12-08.bin" 200000
 cleanup
+
+check_get_json()
+{
+   # --get prints one setting, --json prints the whole configuration as JSON.
+   # The image is built here so that the expected values are known.
+   echo "check --get and --json report the configuration"
+
+   image="$(ls "${script_dir}"/../firmware-2711/latest/pieeprom-*.bin | tail -1)"
+   [ -f "${image}" ] || die "no EEPROM image found for the --get/--json checks"
+
+   TMP_CONFIG="$(mktemp)"
+   printf '[all]\nBOOT_ORDER=0xf41\nBOOT_UART=1\n' > "${TMP_CONFIG}"
+
+   TMP_EEPROM="$(mktemp)"
+   "${script_dir}/../rpi-eeprom-config" \
+      "${image}" \
+      --config "${TMP_CONFIG}" \
+      --out "${TMP_EEPROM}" \
+      || die "failed to build an image for the --get/--json checks"
+
+   value="$("${script_dir}/../rpi-eeprom-config" "${TMP_EEPROM}" --get BOOT_ORDER)" \
+      || die "--get BOOT_ORDER failed"
+   [ "${value}" = "0xf41" ] || die "--get BOOT_ORDER returned '${value}'"
+
+   json="$("${script_dir}/../rpi-eeprom-config" "${TMP_EEPROM}" --json)" \
+      || die "--json failed"
+   printf '%s\n' "${json}" | python3 -c 'import json,sys; json.load(sys.stdin)' \
+      || die "--json did not produce valid JSON: ${json}"
+   printf '%s\n' "${json}" | grep -q '"BOOT_ORDER": "0xf41"' \
+      || die "--json did not report BOOT_ORDER: ${json}"
+   printf '%s\n' "${json}" | grep -q '"BOOT_UART": "1"' \
+      || die "--json did not report BOOT_UART: ${json}"
+
+   if "${script_dir}/../rpi-eeprom-config" "${TMP_EEPROM}" --get NOT_A_SETTING > /dev/null 2>&1; then
+      die "--get of an unset setting should fail"
+   fi
+
+   if "${script_dir}/../rpi-eeprom-config" "${TMP_EEPROM}" --json --out "${TMP_CONFIG}" > /dev/null 2>&1; then
+      die "--json combined with --out should be rejected"
+   fi
+}
+
+check_get_json
+cleanup
