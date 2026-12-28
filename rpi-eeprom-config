@@ -6,6 +6,7 @@ rpi-eeprom-config
 
 import argparse
 import atexit
+import json
 import os
 import shlex
 import signal
@@ -53,9 +54,51 @@ READ_ONLY_SIZE = 64 * 1024
 PARTITION_SIZE = 988 * 1024
 
 DEBUG = False
+
 def debug(s):
     if DEBUG:
         sys.stderr.write(s + '\n')
+
+# Output modes selected on the command line. OUTPUT_GET names a single setting
+# to print, OUTPUT_JSON selects the whole configuration as a JSON object. Both
+# apply wherever the configuration is written to stdout.
+OUTPUT_GET = None
+OUTPUT_JSON = False
+
+def parse_config(config):
+    """
+    Returns the bootloader configuration as a dictionary of settings. Blank
+    lines and comments are ignored, and everything after the first '=' on a
+    line is the value, so a value may itself contain '='.
+    """
+    settings = {}
+    for line in config.splitlines():
+        line = line.strip()
+        if not line or line.startswith('#'):
+            continue
+        key, sep, value = line.partition('=')
+        if sep:
+            settings[key.strip()] = value.strip()
+    return settings
+
+def write_config(config):
+    """
+    Writes the bootloader configuration to stdout, or the part of it selected
+    by --get or --json.
+    """
+    if OUTPUT_GET is None and not OUTPUT_JSON:
+        if hasattr(sys.stdout, 'buffer'):
+            sys.stdout.buffer.write(config.encode('utf-8'))
+        else:
+            sys.stdout.write(config)
+        return
+    settings = parse_config(config)
+    if OUTPUT_JSON:
+        sys.stdout.write(json.dumps(settings, indent=2, sort_keys=True) + '\n')
+    elif OUTPUT_GET in settings:
+        sys.stdout.write(settings[OUTPUT_GET] + '\n')
+    else:
+        exit_error("'%s' is not set in the bootloader configuration" % OUTPUT_GET)
 
 def rpi4():
     compatible_path = "/sys/firmware/devicetree/base/compatible"
@@ -516,6 +559,9 @@ class BootloaderImage(object):
 
     def read(self):
         config_bytes = self.get_file('bootconf.txt')
+        if OUTPUT_GET is not None or OUTPUT_JSON:
+            write_config(config_bytes.decode('utf-8'))
+            return
         if self._out is not None:
             self._out.write(config_bytes)
             self._out.close()
@@ -527,6 +573,8 @@ class BootloaderImage(object):
 
 def main():
     global DEBUG
+    global OUTPUT_GET
+    global OUTPUT_JSON
     """
     Utility for reading and writing the configuration file in the
     Raspberry Pi bootloader EEPROM image.
@@ -615,10 +663,17 @@ See 'rpi-eeprom-update -h' for more information about the available EEPROM image
     parser.add_argument('-s', '--bootsys', help='Signed boot 2712 only. The name of the customer signed bootsys.bin file to store in the EEPROM', required=False)
     parser.add_argument('-t', '--timestamp', help='Set the timestamp in the EEPROM image file', required=False)
     parser.add_argument('--cacertder', help='The name of a CA Certificate DER encoded file to store in the EEPROM', required=False)
+    parser.add_argument('--get', metavar='KEY', help='Print the value of one bootloader configuration setting', required=False)
+    parser.add_argument('--json', action='store_true', default=False, help='Print the bootloader configuration as a JSON object', required=False)
     parser.add_argument('--debug', help='Debug logging for this tool', action='store_true', required=False)
     parser.add_argument('eeprom', nargs='?', help='Name of EEPROM file to use as input')
     args = parser.parse_args()
     DEBUG = args.debug
+    OUTPUT_GET = args.get
+    OUTPUT_JSON = args.json
+
+    if (OUTPUT_GET is not None or OUTPUT_JSON) and (args.out is not None or args.config is not None or args.edit or args.apply is not None):
+        exit_error("--get/--json print to stdout and cannot be combined with --out, --config, --edit or --apply")
 
     if (args.edit or args.apply is not None) and os.getuid() != 0:
         exit_error("--edit/--apply must be run as root")
@@ -666,7 +721,9 @@ See 'rpi-eeprom-update -h' for more information about the available EEPROM image
             image.read()
     elif args.config is None and args.eeprom is None:
         current_config, config_src = read_current_config()
-        if args.out is not None:
+        if OUTPUT_GET is not None or OUTPUT_JSON:
+            write_config(current_config)
+        elif args.out is not None:
             open(args.out, 'w').write(current_config)
         else:
             sys.stdout.write(current_config)
